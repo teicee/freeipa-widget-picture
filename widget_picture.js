@@ -99,19 +99,17 @@ IPA.picture_widget = function (spec) {
 		that.update_read_only();
 		
 		that.flag_displayed = false;
+		// Preview via data: URL; FreeIPA 4.13 CSP (img-src 'self' data:) blocks blob: URLs.
 		that.input.on('change', function() {
 			if (! this.files.length) return;
-			that.display_control[0].src = URL.createObjectURL( this.files[0] );
-			that.display_control.css({ opacity: 0.5 }).show();
-			that.flag_displayed = true;
 			var reader = new FileReader();
 			reader.addEventListener("load", function() {
+				that.display_control[0].src = this.result;
+				that.display_control.css({ opacity: 0.5 }).show();
+				that.flag_displayed = true;
 				that.update([ this.result.replace(/^data:.*base64,/,'') ]);
 			}, false);
 			reader.readAsDataURL( this.files[0] );
-		});
-		that.display_control.on('load', function() {
-			URL.revokeObjectURL(this.src);
 		});
 	};
 
@@ -145,7 +143,12 @@ IPA.picture_widget = function (spec) {
 		if (!values || !values.length) return that.clear();
 		that.display_control.css({ opacity: 0.5 });
 		if (that.input_debug) that.input_debug.val(values[0]);
-		if (!that.flag_displayed) that.display_control[0].src = URL.createObjectURL( that.blob_from_base64(values[0]) );
+		if (!that.flag_displayed) {
+			// data: URL instead of blob: (blocked by FreeIPA 4.13 CSP img-src).
+			var b64 = (values[0] && values[0].__base64__) ? values[0].__base64__ : values[0];
+			var mime = (b64.indexOf('iVBOR') === 0) ? 'image/png' : 'image/jpeg';
+			that.display_control[0].src = 'data:' + mime + ';base64,' + b64;
+		}
 		that.flag_displayed = false;
 		that.display_control.data('empty',false).css({ opacity: 1.0 }).show();
 		that.input_remove.show();
